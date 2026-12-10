@@ -107,14 +107,14 @@ const RotationDisplay = ({ rotation, currentUserId, currentShiftEnd }: {
 const formatCondition = (cond: EscalationPathCondition): string => {
   const subject = cond.subject.label.replace(/^Escalation → /i, "");
   const op = cond.operation.label;
-  const values = (cond.param_bindings ?? []).flatMap(b => {
+  const values = cond.param_bindings.flatMap(b => {
     const bound = b.array_value ?? (b.value ? [b.value] : []);
     return bound.map(v => v.literal ?? v.reference ?? "").filter(v => v !== "");
   });
   return values.length > 0 ? `${subject} ${op} ${values.join(", ")}` : `${subject} ${op}`;
 };
 
-const formatDelay = (seconds: number | undefined): string => {
+const formatMinutes = (seconds: number | undefined): string => {
   const minutes = Math.floor((seconds ?? 0) / 60);
   return `${minutes} min`;
 };
@@ -142,13 +142,12 @@ const renderEscalationNodes = (
 
     if ((node.type === "level" && node.level) || (node.type === "notify_channel" && node.notify_channel)) {
       const data = node.level ?? node.notify_channel!;
-      const minutes = Math.floor((data.time_to_ack_seconds ?? 0) / 60);
       const label = data.targets.map(t => targetLabel(t, scheduleId, scheduleName, channelNames)).join(", ");
       const prefix = node.type === "notify_channel" ? "Notify" : "Page";
       return (
         <Box key={node.id} ml={`${indent}px`} display="flex" alignItems="center" style={{ gap: 6 }} mt={0.5}>
           <Typography variant="body2">└ {prefix}: {label}</Typography>
-          <Typography variant="caption" color="textSecondary">· {minutes} min to ack</Typography>
+          <Typography variant="caption" color="textSecondary">· {formatMinutes(data.time_to_ack_seconds)} to ack</Typography>
         </Box>
       );
     }
@@ -157,7 +156,7 @@ const renderEscalationNodes = (
       return (
         <Box key={node.id} ml={`${indent}px`} mt={0.5}>
           <Typography variant="body2" color="textSecondary">
-            └ Wait {formatDelay(node.delay.delay_seconds)}
+            └ Wait {formatMinutes(node.delay.delay_seconds)}
           </Typography>
         </Box>
       );
@@ -184,9 +183,9 @@ const renderEscalationNodes = (
     }
 
     if (node.type === "if_else" && node.if_else) {
-      const condLabel = (node.if_else.conditions ?? []).map(formatCondition).join(", ");
-      const thenPath = node.if_else.then_path ?? [];
-      const elsePath = node.if_else.else_path ?? [];
+      const condLabel = node.if_else.conditions.map(formatCondition).join(", ");
+      const thenPath = node.if_else.then_path;
+      const elsePath = node.if_else.else_path;
       return (
         <Box key={node.id} ml={`${indent}px`} mt={0.5}>
           <Typography variant="body2"><strong>If {condLabel}:</strong></Typography>

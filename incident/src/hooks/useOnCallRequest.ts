@@ -22,8 +22,8 @@ export const collectSlackChannelIds = (nodes: EscalationPathNode[]): string[] =>
       if (t.type === "slack_channel") ids.push(t.id);
     }
     if (node.if_else) {
-      ids.push(...collectSlackChannelIds(node.if_else.then_path ?? []));
-      ids.push(...collectSlackChannelIds(node.if_else.else_path ?? []));
+      ids.push(...collectSlackChannelIds(node.if_else.then_path));
+      ids.push(...collectSlackChannelIds(node.if_else.else_path));
     }
   }
   return [...new Set(ids)];
