@@ -992,6 +992,25 @@ export interface paths {
      */
     post: operations["Catalog V3#UpdateTypeSchema"];
   };
+  "/v3/escalation_paths": {
+    /**
+     * @description List all escalation paths in your account.
+     *
+     * An escalation path is a series of steps that describe how a page should be escalated,
+     * represented as a graph, supporting conditional branches based on escalation urgency and
+     * working intervals.
+     */
+    get: operations["Escalation Paths V3#List"];
+  };
+  "/v3/escalation_paths/{id}": {
+    /**
+     * @description Show an escalation path.
+     *
+     * We recommend you create escalation paths in the incident.io dashboard where our path
+     * builder makes it easy to use conditions and visualise the path.
+     */
+    get: operations["Escalation Paths V3#Show"];
+  };
   "/v3/teams": {
     /** List all teams in the organisation. */
     get: operations["Teams V3#List"];
@@ -24680,6 +24699,12 @@ export interface components {
        */
       value: string;
     };
+    ConditionOperationV3: {
+      /** @description Human readable label to be displayed for user to select */
+      label: string;
+      /** @description Unique identifier for this option */
+      value: string;
+    };
     /**
      * @example {
      *   "operation": "one_of",
@@ -24748,6 +24773,12 @@ export interface components {
        */
       reference: string;
     };
+    ConditionSubjectV3: {
+      /** @description Human readable identifier for the subject */
+      label: string;
+      /** @description Reference into the scope for the value of the subject */
+      reference: string;
+    };
     /**
      * @example {
      *   "operation": {
@@ -24799,6 +24830,12 @@ export interface components {
        */
       param_bindings: components["schemas"]["EngineParamBindingV2"][];
       subject: components["schemas"]["ConditionSubjectV2"];
+    };
+    ConditionV3: {
+      operation: components["schemas"]["ConditionOperationV3"];
+      /** @description Bindings for the operation parameters */
+      param_bindings: components["schemas"]["EngineParamBindingV3"][];
+      subject: components["schemas"]["ConditionSubjectV3"];
     };
     /**
      * @example {
@@ -26352,6 +26389,11 @@ export interface components {
       array_value?: components["schemas"]["EngineParamBindingValueV2"][];
       value?: components["schemas"]["EngineParamBindingValueV2"];
     };
+    EngineParamBindingV3: {
+      /** @description If array_value is set, this helps render the values */
+      array_value?: components["schemas"]["EngineParamBindingValueV3"][];
+      value?: components["schemas"]["EngineParamBindingValueV3"];
+    };
     /**
      * @example {
      *   "literal": "SEV123",
@@ -26392,6 +26434,12 @@ export interface components {
        * @description If set, this is the reference into the trigger scope that is the value of this parameter
        * @example incident.severity
        */
+      reference?: string;
+    };
+    EngineParamBindingValueV3: {
+      /** @description If set, this is the literal value of the step parameter */
+      literal?: string;
+      /** @description If set, this is the reference into the trigger scope that is the value of this parameter */
       reference?: string;
     };
     /**
@@ -26557,6 +26605,24 @@ export interface components {
        * @example 01FCNDV6P870EA6S7TK1DSYDG0
        */
       delay_weekday_interval_config_id?: string;
+    };
+    EscalationPathNodeDelayV3: {
+      /**
+       * @description If the delay is relative to a time window, this defines whether we advance when the window is active or inactive
+       * @enum {string}
+       */
+      delay_interval_condition?: "active" | "inactive";
+      /**
+       * Format: int64
+       * @description How long to delay before advancing to the next node in the path, in seconds
+       */
+      delay_seconds?: number;
+      /** @description If the delay is relative to a time window, this identifies which window it is relative to */
+      delay_weekday_interval_config_id?: string;
+    };
+    EscalationPathNodeEscalationPathV3: {
+      /** @description The ID of the escalation path to reassign to */
+      escalation_path_id: string;
     };
     /**
      * @example {
@@ -27314,6 +27380,14 @@ export interface components {
        */
       then_path: components["schemas"]["EscalationPathNodeV2"][];
     };
+    EscalationPathNodeIfElseV3: {
+      /** @description The conditions on the escalation's urgency that decide which branch to take */
+      conditions: components["schemas"]["ConditionV3"][];
+      /** @description The nodes that form the levels if our condition is not met */
+      else_path: components["schemas"]["EscalationPathNodeV3"][];
+      /** @description The nodes that form the levels if our condition is met */
+      then_path: components["schemas"]["EscalationPathNodeV3"][];
+    };
     /**
      * @example {
      *   "ack_mode": "all",
@@ -27372,6 +27446,29 @@ export interface components {
        */
       time_to_ack_weekday_interval_config_id?: string;
     };
+    EscalationPathNodeLevelV3: {
+      /**
+       * @description Controls the behaviour of acknowledgements for this level, with 'first' cancelling all other escalations on the same level when someone acks
+       * @enum {string}
+       */
+      ack_mode?: "all" | "first";
+      retry_config?: components["schemas"]["EscalationPathRetryConfigV3"];
+      round_robin_config?: components["schemas"]["EscalationPathRoundRobinConfigV3"];
+      /** @description The targets (users or schedules) for this level */
+      targets: components["schemas"]["EscalationPathTargetV3"][];
+      /**
+       * @description If the time to ack is relative to a time window, this defines whether we move when the window is active or inactive
+       * @enum {string}
+       */
+      time_to_ack_interval_condition?: "active" | "inactive";
+      /**
+       * Format: int64
+       * @description How long should we wait for this level to acknowledge before proceeding to the next node in the path?
+       */
+      time_to_ack_seconds?: number;
+      /** @description If the time to ack is relative to a time window, this identifies which window it is relative to */
+      time_to_ack_weekday_interval_config_id?: string;
+    };
     /**
      * @example {
      *   "targets": [
@@ -27416,6 +27513,22 @@ export interface components {
        * @description If the time to ack is relative to a time window, this identifies which window it is relative to
        * @example 01FCNDV6P870EA6S7TK1DSYDG0
        */
+      time_to_ack_weekday_interval_config_id?: string;
+    };
+    EscalationPathNodeNotifyChannelV3: {
+      /** @description The targets (Slack channels) for this level */
+      targets: components["schemas"]["EscalationPathTargetV3"][];
+      /**
+       * @description If the time to ack is relative to a time window, this defines whether we move when the window is active or inactive
+       * @enum {string}
+       */
+      time_to_ack_interval_condition?: "active" | "inactive";
+      /**
+       * Format: int64
+       * @description How long should we wait for this level to acknowledge before moving on to the next node in the path?
+       */
+      time_to_ack_seconds?: number;
+      /** @description If the time to ack is relative to a time window, this identifies which window it is relative to */
       time_to_ack_weekday_interval_config_id?: string;
     };
     /**
@@ -27536,6 +27649,15 @@ export interface components {
        */
       to_node: string;
     };
+    EscalationPathNodeRepeatV3: {
+      /**
+       * Format: int64
+       * @description How many times to repeat these nodes
+       */
+      repeat_times: number;
+      /** @description Which node ID we begin repeating from. */
+      to_node: string;
+    };
     /**
      * @example {
      *   "delay": {
@@ -27643,6 +27765,39 @@ export interface components {
        */
       type: "if_else" | "repeat" | "level" | "notify_channel" | "delay";
     };
+    EscalationPathNodeV3: {
+      delay?: components["schemas"]["EscalationPathNodeDelayV3"];
+      escalation_path?: components["schemas"]["EscalationPathNodeEscalationPathV3"];
+      /**
+       * @description An ID for this node, unique within the escalation path.
+       *
+       * This allows you to reference the node in other nodes, such as when configuring a 'repeat' node.
+       */
+      id: string;
+      if_else?: components["schemas"]["EscalationPathNodeIfElseV3"];
+      level?: components["schemas"]["EscalationPathNodeLevelV3"];
+      notify_channel?: components["schemas"]["EscalationPathNodeNotifyChannelV3"];
+      repeat?: components["schemas"]["EscalationPathNodeRepeatV3"];
+      /**
+       * @description The type of this node. Available types are:
+       * * level: A set of targets (users or schedules) that should be paged, either all at once, or with a round-robin configuration.
+       * * notify_channel: Send the escalation to a Slack channel, where it can be acked by anyone in the channel.
+       * * if_else: Branch the escalation based on a set of conditions.
+       * * repeat: Go back to a previous node and repeat the logic from there.
+       * * delay: Pause the escalation for a configured duration before advancing to the next node.
+       * * escalation_path: Reassign the escalation to another escalation path, continuing from that path's first node.
+       * * voicemail: Send an inbound caller to voicemail. Only valid inside a call route's path.
+       * @enum {string}
+       */
+      type:
+        | "if_else"
+        | "repeat"
+        | "level"
+        | "notify_channel"
+        | "delay"
+        | "voicemail"
+        | "escalation_path";
+    };
     /**
      * @example {
      *   "delay_repeat_on_activity": false,
@@ -27663,6 +27818,30 @@ export interface components {
        */
       repeat_after_seconds: number;
     };
+    EscalationPathRepeatConfigV3: {
+      /**
+       * @description When true, incident activity resets the repeat timer.
+       * @default false
+       */
+      delay_repeat_on_activity: boolean;
+      /**
+       * Format: int32
+       * @description Number of seconds we'll wait before repeating an escalation.
+       */
+      repeat_after_seconds: number;
+    };
+    EscalationPathRetryConfigV3: {
+      /**
+       * Format: int64
+       * @description The total number of times we page this level, counting the initial page. For example, 3 means three notifications in total. Must be between 2 and 10.
+       */
+      attempts: number;
+      /**
+       * Format: int64
+       * @description How long we wait between attempts at this level, in seconds. Must be a whole number of minutes (divisible by 60).
+       */
+      interval_seconds: number;
+    };
     /**
      * @example {
      *   "enabled": false,
@@ -27679,6 +27858,15 @@ export interface components {
        * Format: int64
        * @description How long should we wait before rotating to the next target in a round robin, if not set will stick with a single target per level.
        * @example 120
+       */
+      rotate_after_seconds?: number;
+    };
+    EscalationPathRoundRobinConfigV3: {
+      /** @description Whether round robin is enabled for this level */
+      enabled: boolean;
+      /**
+       * Format: int64
+       * @description How long should we wait before rotating to the next target in a round robin, if not set will stick with a single target per level.
        */
       rotate_after_seconds?: number;
     };
@@ -27718,6 +27906,34 @@ export interface components {
        * @enum {string}
        */
       urgency: "high" | "low";
+    };
+    EscalationPathTargetV3: {
+      /** @description Uniquely identifies an entity of this type */
+      id: string;
+      /**
+       * @description How we interrupt this target when we notify them: high or low
+       * @enum {string}
+       */
+      interruption_level: "high" | "low";
+      /**
+       * @description Only set for schedule targets, this specifies which users to fetch from the schedule. Use currently_on_call to notify whoever is on call right now across the schedule, all_users to notify every user attached to the schedule, or all_users_for_rota / currently_on_call_for_rota / next_on_call_for_rota to scope to a specific rota (in which case selected_rota_id is required). next_on_call notifies whoever is next on call across the schedule.
+       * @enum {string}
+       */
+      schedule_mode?:
+        | "currently_on_call"
+        | "all_users_for_rota"
+        | "all_users"
+        | "currently_on_call_for_rota"
+        | "next_on_call_for_rota"
+        | "next_on_call"
+        | "";
+      /** @description For schedule targets, identifies which rota on the schedule the schedule_mode applies to. Required when schedule_mode is all_users_for_rota, currently_on_call_for_rota, or next_on_call_for_rota; must be omitted for other schedule_mode values. */
+      selected_rota_id?: string;
+      /**
+       * @description Controls what type of entity this target identifies, such as EscalationPolicy or User
+       * @enum {string}
+       */
+      type: "schedule" | "user" | "slack_channel" | "msteams_channel";
     };
     /**
      * @example {
@@ -27973,6 +28189,39 @@ export interface components {
        * ]
        */
       working_hours?: components["schemas"]["WeekdayIntervalConfigV2"][];
+    };
+    EscalationPathV3: {
+      /** @description Users who are currently on-call for this escalation path */
+      current_responders?: components["schemas"]["UserV3"][];
+      /** @description Unique identifier for this escalation path. */
+      id: string;
+      /**
+       * @description Whether this path carries its own nodes, or is built from an escalation path template.
+       * @enum {string}
+       */
+      kind: "standalone" | "templated";
+      /** @description The name of this escalation path, for the user's reference. */
+      name: string;
+      /** @description For a templated path, the values bound to the template's declared parameters, keyed by parameter name. */
+      param_bindings?: {
+        [key: string]: components["schemas"]["EngineParamBindingV3"];
+      };
+      /** @description The nodes that form the levels and branches of this escalation path. Empty for a templated path, which takes them from its template. */
+      path: components["schemas"]["EscalationPathNodeV3"][];
+      repeat_config?: components["schemas"]["EscalationPathRepeatConfigV3"];
+      /** @description IDs of the teams that own this escalation path. This will automatically sync escalation paths with the right teams in Catalog. If you have an escalation paths attribute on your Teams, this attribute is required. */
+      team_ids: string[];
+      /** @description For a templated path, the template it is built from. */
+      template_id?: string;
+      /** @description The working hours for this escalation path. Absent for a templated path, which takes them from its template. */
+      working_hours?: components["schemas"]["WeekdayIntervalConfigV3"][];
+    };
+    EscalationPathsListResultV3: {
+      escalation_paths: components["schemas"]["EscalationPathV3"][];
+      pagination_meta: components["schemas"]["PaginationMetaResultV3"];
+    };
+    EscalationPathsShowResultV3: {
+      escalation_path: components["schemas"]["EscalationPathV3"];
     };
     /**
      * @description The priority associated with this escalation.
@@ -45239,6 +45488,15 @@ export interface components {
        */
       weekday_intervals: components["schemas"]["WeekdayIntervalV2"][];
     };
+    WeekdayIntervalConfigV3: {
+      /** @description The unique identifier for this set of working intervals */
+      id: string;
+      /** @description A human readable label for this set of working intervals */
+      name: string;
+      /** @description How to interpret all the intervals */
+      timezone: string;
+      weekday_intervals: components["schemas"]["WeekdayIntervalV3"][];
+    };
     /**
      * @example {
      *   "end_time": "17:00",
@@ -45260,6 +45518,24 @@ export interface components {
       /**
        * @description Weekdays for use within a schedule or escalation path
        * @example monday
+       * @enum {string}
+       */
+      weekday:
+        | "monday"
+        | "tuesday"
+        | "wednesday"
+        | "thursday"
+        | "friday"
+        | "saturday"
+        | "sunday";
+    };
+    WeekdayIntervalV3: {
+      /** @description End time of the interval, in 24hr format */
+      end_time: string;
+      /** @description Start time of the interval, in 24hr format */
+      start_time: string;
+      /**
+       * @description Weekdays for use within an escalation path
        * @enum {string}
        */
       weekday:
@@ -48656,6 +48932,53 @@ export interface operations {
     responses: {
       /** No Content response. */
       204: never;
+    };
+  };
+  /**
+   * @description List all escalation paths in your account.
+   *
+   * An escalation path is a series of steps that describe how a page should be escalated,
+   * represented as a graph, supporting conditional branches based on escalation urgency and
+   * working intervals.
+   */
+  "Escalation Paths V3#List": {
+    parameters: {
+      query?: {
+        /** @description Integer number of records to return */
+        page_size?: number;
+        /** @description An record's ID. This endpoint will return a list of records after this ID in relation to the API response order. */
+        after?: string;
+      };
+    };
+    responses: {
+      /** @description OK response. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["EscalationPathsListResultV3"];
+        };
+      };
+    };
+  };
+  /**
+   * @description Show an escalation path.
+   *
+   * We recommend you create escalation paths in the incident.io dashboard where our path
+   * builder makes it easy to use conditions and visualise the path.
+   */
+  "Escalation Paths V3#Show": {
+    parameters: {
+      path: {
+        /** @description Unique identifier for this escalation path. */
+        id: string;
+      };
+    };
+    responses: {
+      /** @description OK response. */
+      200: {
+        content: {
+          "application/json": components["schemas"]["EscalationPathsShowResultV3"];
+        };
+      };
     };
   };
   /** Test if your API key is valid, and which roles it has. */

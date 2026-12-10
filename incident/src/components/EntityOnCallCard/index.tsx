@@ -39,6 +39,7 @@ import {
   ScheduleRotation,
   EscalationPathNode,
   EscalationPathTarget,
+  EscalationPathCondition,
 } from "../../hooks/useOnCallRequest";
 import { getEntityExternalID } from "../utils";
 
@@ -101,17 +102,27 @@ const RotationDisplay = ({ rotation, currentUserId, currentShiftEnd }: {
 
 // ── Escalation path helpers ───────────────────────────────────────────────────
 
-const formatCondition = (cond: EscalationPathNode['if_else'] extends undefined ? never : NonNullable<EscalationPathNode['if_else']>['conditions'][0]): string => {
+// V3 conditions bind urgency IDs, not names, and the public API has no endpoint to look
+// the names up, so we leave the values out rather than show raw IDs.
+const formatCondition = (cond: EscalationPathCondition): string => {
   const subject = cond.subject.label.replace(/^Escalation → /i, "");
-  const op = cond.operation.label;
-  const values = cond.param_bindings.flatMap(b => b.array_value?.map(v => v.label) ?? []);
-  return values.length > 0 ? `${subject} ${op} ${values.join(", ")}` : `${subject} ${op}`;
+  return `${subject} ${cond.operation.label} the chosen values`;
+};
+
+const formatMinutes = (seconds: number | undefined): string => {
+  const minutes = Math.floor((seconds ?? 0) / 60);
+  return `${minutes} min`;
 };
 
 const targetLabel = (t: EscalationPathTarget, scheduleId: string | null, scheduleName: string | null, channelNames: Record<string, string>): string => {
-  if (t.type === "schedule") return t.id === scheduleId && scheduleName ? scheduleName : "schedule";
-  if (t.type === "slack_channel") return `${channelNames[t.id] ?? t.id}`;
-  return "user";
+  let label: string;
+  if (t.type === "schedule") label = t.id === scheduleId && scheduleName ? scheduleName : "schedule";
+  else if (t.type === "slack_channel") label = `${channelNames[t.id] ?? t.id}`;
+  else if (t.type === "msteams_channel") label = "Microsoft Teams channel";
+  else label = "user";
+  // V3 names a target's urgency `interruption_level`. Call out low-urgency
+  // targets, so the two branches of an urgency condition read differently.
+  return t.interruption_level === "low" ? `${label} (low urgency)` : label;
 };
 
 const renderEscalationNodes = (
@@ -126,13 +137,32 @@ const renderEscalationNodes = (
 
     if ((node.type === "level" && node.level) || (node.type === "notify_channel" && node.notify_channel)) {
       const data = node.level ?? node.notify_channel!;
-      const minutes = Math.floor((data.time_to_ack_seconds ?? 0) / 60);
       const label = data.targets.map(t => targetLabel(t, scheduleId, scheduleName, channelNames)).join(", ");
       const prefix = node.type === "notify_channel" ? "Notify" : "Page";
       return (
         <Box key={node.id} ml={`${indent}px`} display="flex" alignItems="center" style={{ gap: 6 }} mt={0.5}>
           <Typography variant="body2">└ {prefix}: {label}</Typography>
-          <Typography variant="caption" color="textSecondary">· {minutes} min to ack</Typography>
+          <Typography variant="caption" color="textSecondary">· {formatMinutes(data.time_to_ack_seconds)} to ack</Typography>
+        </Box>
+      );
+    }
+
+    if (node.type === "delay" && node.delay) {
+      return (
+        <Box key={node.id} ml={`${indent}px`} mt={0.5}>
+          <Typography variant="body2" color="textSecondary">
+            └ Wait {formatMinutes(node.delay.delay_seconds)}
+          </Typography>
+        </Box>
+      );
+    }
+
+    if (node.type === "escalation_path" && node.escalation_path) {
+      return (
+        <Box key={node.id} ml={`${indent}px`} mt={0.5}>
+          <Typography variant="body2" color="textSecondary">
+            └ Hand over to another escalation path
+          </Typography>
         </Box>
       );
     }
@@ -149,16 +179,18 @@ const renderEscalationNodes = (
 
     if (node.type === "if_else" && node.if_else) {
       const condLabel = node.if_else.conditions.map(formatCondition).join(", ");
+      const thenPath = node.if_else.then_path;
+      const elsePath = node.if_else.else_path;
       return (
         <Box key={node.id} ml={`${indent}px`} mt={0.5}>
           <Typography variant="body2"><strong>If {condLabel}:</strong></Typography>
-          {node.if_else.then_path.length > 0
-            ? renderEscalationNodes(node.if_else.then_path, scheduleId, scheduleName, channelNames, depth + 1)
+          {thenPath.length > 0
+            ? renderEscalationNodes(thenPath, scheduleId, scheduleName, channelNames, depth + 1)
             : <Box ml="16px"><Typography variant="body2" color="textSecondary">└ Do nothing</Typography></Box>
           }
           <Typography variant="body2" style={{ marginTop: 4 }}><strong>Otherwise:</strong></Typography>
-          {node.if_else.else_path.length > 0
-            ? renderEscalationNodes(node.if_else.else_path, scheduleId, scheduleName, channelNames, depth + 1)
+          {elsePath.length > 0
+            ? renderEscalationNodes(elsePath, scheduleId, scheduleName, channelNames, depth + 1)
             : <Box ml="16px"><Typography variant="body2" color="textSecondary">└ Do nothing</Typography></Box>
           }
         </Box>
@@ -251,11 +283,17 @@ export const EntityOnCallCard = () => {
                     </Typography>
                   </Box>
                   <Collapse in={showPath}>
-                    {renderEscalationNodes(
-                      escalationPath.path,
-                      value.schedule?.literal ?? null,
-                      schedule?.name ?? null,
-                      channelNames,
+                    {escalationPath.kind === "templated" && (escalationPath.path ?? []).length === 0 ? (
+                      <Typography variant="body2" color="textSecondary">
+                        This path is built from a template. View it in incident.io to see its steps.
+                      </Typography>
+                    ) : (
+                      renderEscalationNodes(
+                        escalationPath.path ?? [],
+                        value.schedule?.literal ?? null,
+                        schedule?.name ?? null,
+                        channelNames,
+                      )
                     )}
                   </Collapse>
                 </>

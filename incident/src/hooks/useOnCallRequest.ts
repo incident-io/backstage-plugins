@@ -4,16 +4,20 @@ import { IncidentApiRef } from "../api/client";
 import { components } from "../api/types";
 import { DependencyList } from "react";
 
-export type EscalationPathNode = components["schemas"]["EscalationPathNodeV2"];
-export type EscalationPathTarget = components["schemas"]["EscalationPathTargetV2"];
-export type EscalationPathData = components["schemas"]["EscalationPathV2"];
+export type EscalationPathNode = components["schemas"]["EscalationPathNodeV3"];
+export type EscalationPathTarget = components["schemas"]["EscalationPathTargetV3"];
+export type EscalationPathCondition = components["schemas"]["ConditionV3"];
+export type EscalationPathData = components["schemas"]["EscalationPathV3"];
 export type ScheduleRotation = components["schemas"]["ScheduleRotationV2"];
 export type ScheduleData = components["schemas"]["ScheduleV2"];
 
-const collectSlackChannelIds = (nodes: EscalationPathNode[]): string[] => {
+// Walks every node of a V3 escalation path, including both branches of an
+// if_else node (V3 paths branch on escalation urgency), and returns the IDs of
+// the Slack channels it targets.
+export const collectSlackChannelIds = (nodes: EscalationPathNode[]): string[] => {
   const ids: string[] = [];
   for (const node of nodes) {
-    const targets = node.level?.targets ?? node.notify_channel?.targets ?? [];
+    const targets = [...(node.level?.targets ?? []), ...(node.notify_channel?.targets ?? [])];
     for (const t of targets) {
       if (t.type === "slack_channel") ids.push(t.id);
     }
@@ -30,13 +34,13 @@ export const useEscalationPath = (escalationPathId: string | null, deps?: Depend
 
   return useAsync(async () => {
     if (!escalationPathId) return null;
-    const response = await IncidentApi.request<components["schemas"]["EscalationsShowPathResultV2"]>({
-      path: `/v2/escalation_paths/${escalationPathId}`,
+    const response = await IncidentApi.request<components["schemas"]["EscalationPathsShowResultV3"]>({
+      path: `/v3/escalation_paths/${encodeURIComponent(escalationPathId)}`,
     });
     const ep = response.escalation_path;
 
     const channelNames: Record<string, string> = {};
-    const channelIds = collectSlackChannelIds(ep.path);
+    const channelIds = collectSlackChannelIds(ep.path ?? []);
     if (channelIds.length > 0) {
       const typesResponse = await IncidentApi.request<components["schemas"]["CatalogListTypesResultV3"]>({
         path: `/v3/catalog_types`,
@@ -123,13 +127,29 @@ export const useOnCallData = (entityExternalId: string, deps?: DependencyList) =
   }, deps);
 };
 
+// The maximum page size the V3 list escalation paths endpoint accepts.
+const ESCALATION_PATHS_PAGE_SIZE = 25;
+
 export const useAllEscalationPaths = (deps?: DependencyList) => {
   const IncidentApi = useApi(IncidentApiRef);
   return useAsync(async () => {
-    const response = await IncidentApi.request<components["schemas"]["EscalationsListPathsResultV2"]>({
-      path: `/v2/escalation_paths`,
-    });
-    return response.escalation_paths;
+    const paths: EscalationPathData[] = [];
+    const seenCursors = new Set<string>();
+    let after: string | undefined;
+    do {
+      const query = after
+        ? `?page_size=${ESCALATION_PATHS_PAGE_SIZE}&after=${encodeURIComponent(after)}`
+        : `?page_size=${ESCALATION_PATHS_PAGE_SIZE}`;
+      const response = await IncidentApi.request<components["schemas"]["EscalationPathsListResultV3"]>({
+        path: `/v3/escalation_paths${query}`,
+      });
+      paths.push(...(response.escalation_paths ?? []));
+      after = response.pagination_meta?.after || undefined;
+      // Guard against a cursor that does not advance, so we never loop forever.
+      if (after && seenCursors.has(after)) break;
+      if (after) seenCursors.add(after);
+    } while (after);
+    return paths;
   }, deps);
 };
 
