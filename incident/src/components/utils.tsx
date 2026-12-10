@@ -1,4 +1,4 @@
-import { Entity } from "@backstage/catalog-model";
+import { DEFAULT_NAMESPACE, type Entity } from "@backstage/catalog-model";
 import { ConfigApi } from "@backstage/core-plugin-api";
 
 
@@ -10,7 +10,7 @@ export const EXTERNAL_ID_ANNOTATION = "incident.io/external-id";
 export function getEntityExternalID(entity: Entity) {
   return (
     entity.metadata.annotations?.[EXTERNAL_ID_ANNOTATION] ??
-    `${entity.metadata.namespace}/${entity.metadata.name}`
+    `${entity.metadata.namespace ?? DEFAULT_NAMESPACE}/${entity.metadata.name}`
   );
 }
 
