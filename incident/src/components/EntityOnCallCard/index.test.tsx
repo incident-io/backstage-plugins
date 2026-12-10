@@ -181,7 +181,7 @@ describe("EntityOnCallCard", () => {
                 {
                   subject: { label: "Escalation → Urgency", reference: "escalation.urgency" },
                   operation: { label: "is one of", value: "one_of" },
-                  param_bindings: [{ array_value: [{ literal: "high" }] }],
+                  param_bindings: [{ array_value: [{ literal: "01JXURGENCYHIGH0000000000" }] }],
                 },
               ],
               then_path: [
@@ -237,7 +237,8 @@ describe("EntityOnCallCard", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(request).toHaveBeenCalledWith({ path: "/v3/escalation_paths/ep-urgency" });
       expect(screen.getByText("Alice")).toBeInTheDocument();
-      expect(screen.getByText("If Urgency is one of high:")).toBeInTheDocument();
+      expect(screen.getByText("If Urgency is one of the chosen values:")).toBeInTheDocument();
+      expect(screen.queryByText(/01JXURGENCYHIGH/)).not.toBeInTheDocument();
       expect(screen.getByText("└ Page: Primary Schedule, #oncall-high")).toBeInTheDocument();
       expect(screen.getByText("└ Retry 2x from start")).toBeInTheDocument();
       expect(screen.getByText("Otherwise:")).toBeInTheDocument();

@@ -102,16 +102,11 @@ const RotationDisplay = ({ rotation, currentUserId, currentShiftEnd }: {
 
 // ── Escalation path helpers ───────────────────────────────────────────────────
 
-// V3 conditions branch on escalation urgency. Unlike V2, V3 param bindings
-// carry no display label, so we show the bound literal (e.g. "high").
+// V3 conditions bind urgency IDs, not names, and the public API has no endpoint to look
+// the names up, so we leave the values out rather than show raw IDs.
 const formatCondition = (cond: EscalationPathCondition): string => {
   const subject = cond.subject.label.replace(/^Escalation → /i, "");
-  const op = cond.operation.label;
-  const values = cond.param_bindings.flatMap(b => {
-    const bound = b.array_value ?? (b.value ? [b.value] : []);
-    return bound.map(v => v.literal ?? v.reference ?? "").filter(v => v !== "");
-  });
-  return values.length > 0 ? `${subject} ${op} ${values.join(", ")}` : `${subject} ${op}`;
+  return `${subject} ${cond.operation.label} the chosen values`;
 };
 
 const formatMinutes = (seconds: number | undefined): string => {

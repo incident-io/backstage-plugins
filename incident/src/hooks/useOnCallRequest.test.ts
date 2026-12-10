@@ -97,7 +97,7 @@ const urgencyBranchingPath = {
           {
             subject: { label: "Escalation → Urgency", reference: "escalation.urgency" },
             operation: { label: "is one of", value: "one_of" },
-            param_bindings: [{ array_value: [{ literal: "high" }] }],
+            param_bindings: [{ array_value: [{ literal: "01JXURGENCYHIGH0000000000" }] }],
           },
         ],
         then_path: [
