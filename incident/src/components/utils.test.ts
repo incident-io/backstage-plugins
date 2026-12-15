@@ -12,6 +12,12 @@ describe("getEntityExternalID", () => {
     expect(getEntityExternalID(entity())).toBe("default/payments");
   });
 
+  it("uses Backstage's default namespace when the descriptor omits it", () => {
+    expect(
+      getEntityExternalID({ ...entity(), metadata: { name: "payments" } }),
+    ).toBe("default/payments");
+  });
+
   it("uses the external ID annotation when set", () => {
     expect(
       getEntityExternalID(entity({ [EXTERNAL_ID_ANNOTATION]: "svc-payments" })),
